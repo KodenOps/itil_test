@@ -7,6 +7,7 @@ import {
   rateLimit,
 } from "@/lib/security/request";
 import { ASSESSMENT_BUCKET } from "@/lib/storage";
+import { withApiLogging } from "@/lib/logging/request";
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 // Required env vars (set these in .env.local / your hosting provider):
@@ -25,7 +26,7 @@ function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     // Route handlers don't get the automatic Origin check that Server
     // Actions do, so a cross-site form post has to be rejected explicitly.
@@ -225,3 +226,5 @@ function escapeHtml(value: string) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+export const POST = withApiLogging("api.assessment.submit", handlePost);
