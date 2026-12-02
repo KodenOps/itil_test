@@ -8,6 +8,7 @@ import {
   recalculateCourseProgress,
   resolveRecapTotal,
 } from "@/lib/content/progress";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ type ProgressBody = {
 };
 
 /** Recap completions for a track, plus the current stored progress. */
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const url = new URL(request.url);
   const courseSlug = url.searchParams.get("courseSlug")?.trim() ?? "";
 
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
 }
 
 /** Records one completed recap and recalculates the track's progress. */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: "Cross-site request blocked." },
@@ -237,3 +238,7 @@ export async function POST(request: Request) {
     { headers: NO_STORE },
   );
 }
+
+export const GET = withApiLogging("api.progress.get", handleGet);
+
+export const POST = withApiLogging("api.progress.post", handlePost);

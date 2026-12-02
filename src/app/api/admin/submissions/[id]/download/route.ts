@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { ASSESSMENT_BUCKET, storedFileName } from "@/lib/storage";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
+async function handleGet(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -58,3 +59,5 @@ export async function GET(
 
   return NextResponse.redirect(signed.signedUrl);
 }
+
+export const GET = withApiLogging("api.admin.submissions.download", handleGet);
