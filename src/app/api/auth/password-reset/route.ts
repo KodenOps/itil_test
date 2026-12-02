@@ -5,6 +5,7 @@ import {
   isSameOriginRequest,
   rateLimit,
 } from "@/lib/security/request";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ function json(body: unknown, status = 200) {
  * The response to "request" is always the same, so this endpoint cannot be
  * used to discover which email addresses have accounts.
  */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   if (!isSameOriginRequest(request)) {
     return json({ error: "Cross-site request blocked." }, 403);
   }
@@ -193,3 +194,5 @@ export async function POST(request: Request) {
 
   return json({ error: "Unknown action." }, 400);
 }
+
+export const POST = withApiLogging("api.auth.password_reset", handlePost);
