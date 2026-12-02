@@ -33,11 +33,29 @@ type DbError = {
  */
 function isLegacyEnrollmentLimit(error: DbError): boolean {
   const haystack = `${error.message ?? ""} ${error.details ?? ""} ${error.hint ?? ""}`;
-  return /enrollment[_ ]?limit|limit[_ ]?reached/i.test(haystack);
+
+  if (
+    /enrollment[_ ]?limit|limit[_ ]?reached|enforce_enrollment|ENROLLMENT_LIMIT/i.test(
+      haystack,
+    )
+  ) {
+    return true;
+  }
+
+  // A previous trigger version may have raised its own wording (for example
+  // "You can only enrol in two courses"), so recognise a cap statement that
+  // clearly talks about enrollments rather than relying on one exact string.
+  const mentionsEnrollment = /enrol|course|seat|track/i.test(haystack);
+  const mentionsCap =
+    /(?:limit|maximum|max(?:imum)? of|at most|only (?:two|2)|more than (?:two|2))/i.test(
+      haystack,
+    );
+
+  return mentionsEnrollment && mentionsCap;
 }
 
 const LIMIT_MESSAGE =
-  "Your database still enforces the old two-course limit. Run supabase/schema-20261202-unlimited-enrollments.sql (or re-run supabase/schema.sql) in the Supabase SQL editor, then try again.";
+  "Your database still enforces the old two-course limit. Run supabase/schema-20261202-unlimited-enrollments.sql in the Supabase SQL editor (it removes the trigger whatever it is called), then try again.";
 
 export async function enrollInCourse(
   courseId: string,
@@ -114,10 +132,20 @@ async function enrollInCourseImpl(
       courseSlug: course.slug,
     });
 
+    // Surface the database's own words so a different blocker (RLS, a check
+    // constraint, a renamed trigger) cannot hide behind a generic message.
+    const detail = [error.code, error.message]
+      .filter((part): part is string => Boolean(part))
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .slice(0, 240);
+
     return {
       ok: false,
       code: "UNKNOWN",
-      message: "We could not enroll you right now. Please try again.",
+      message: detail
+        ? `We could not enroll you right now. Database said: ${detail}`
+        : "We could not enroll you right now. Please try again.",
     };
   }
 
