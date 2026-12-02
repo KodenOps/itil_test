@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
 import { getViewer } from "@/lib/supabase/profile";
+import { withApiLogging } from "@/lib/logging/request";
 
 // This points to your folder outside /public
 const MATERIALS_DIR = join(process.cwd(), "secured_files");
@@ -9,7 +10,7 @@ const MATERIALS_DIR = join(process.cwd(), "secured_files");
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   /**
    * Study material is not public. The viewer page sits behind middleware,
    * but this route is reachable directly — so it verifies the session itself
@@ -87,3 +88,5 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = withApiLogging("api.material.get", handleGet);

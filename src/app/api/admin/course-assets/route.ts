@@ -5,6 +5,7 @@ import {
   isSameOriginRequest,
   rateLimit,
 } from "@/lib/security/request";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ const IMAGE_TYPES: Record<string, string> = {
  * Admin-only image upload for the course studio. Files land in the public
  * course-assets bucket; only the resulting URL is stored in the page JSON.
  */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: "Cross-site request blocked." },
@@ -104,3 +105,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not upload that image." }, { status: 500 });
   }
 }
+
+export const POST = withApiLogging("api.admin.course_assets", handlePost);
