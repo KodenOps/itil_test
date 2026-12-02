@@ -3,7 +3,7 @@ import Footer from "@/app/components/Footer";
 import Link from "next/link";
 import { requireViewer } from "@/lib/supabase/profile";
 import { listEnrollments } from "@/lib/content/courses";
-import { ROLE_LABELS, ENROLLMENT_LIMIT } from "@/types/app";
+import { ROLE_LABELS } from "@/types/app";
 import ProfileNameForm from "./ProfileNameForm";
 import ProfileCourseList from "./ProfileCourseList";
 import {
@@ -157,12 +157,8 @@ export default async function ProfilePage() {
               <StatCard
                 icon={<MdOutlineSchool size={18} />}
                 label='Active exam tracks'
-                value={`${activeEnrollments.length}/${ENROLLMENT_LIMIT}`}
-                hint={
-                  activeEnrollments.length >= ENROLLMENT_LIMIT
-                    ? "Seats full"
-                    : "Seats available"
-                }
+                value={`${activeEnrollments.length}`}
+                hint='Prepare for as many as you like'
               />
               <StatCard
                 icon={<MdOutlineHistory size={18} />}
