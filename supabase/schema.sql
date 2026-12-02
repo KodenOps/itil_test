@@ -8,7 +8,7 @@
 --    2. Profiles           one row per auth user, auto-created on sign-up
 --    3. Role invitations   admin-issued upgrades (instructor / admin)
 --    4. Courses            catalogue shown on "/"
---    5. Enrollments        max 2 active courses per user (DB enforced)
+--    5. Enrollments        unlimited active courses per user
 --    6. Questions          all question banks from src/data
 --    7. Learning tasks     practical tasks from src/data
 --    8. Reviews            testimonials from src/data
@@ -209,7 +209,7 @@ on conflict (slug) do update set
   estimated_hours = excluded.estimated_hours,
   position = excluded.position;
 
--- ── 5. Enrollments (max 2 active per user) ───────────────────────────────
+-- ── 5. Enrollments (unlimited active per user) ────────────────────────────
 
 create table if not exists public.course_enrollments (
   id uuid primary key default gen_random_uuid(),
@@ -228,45 +228,12 @@ create index if not exists course_enrollments_user_idx
 create index if not exists course_enrollments_course_idx
   on public.course_enrollments (course_id);
 
-create or replace function public.enforce_enrollment_limit()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  active_count integer;
-  max_active constant integer := 2;
-begin
-  if new.status <> 'active' then
-    return new;
-  end if;
-
-  select count(*) into active_count
-  from public.course_enrollments e
-  where e.user_id = new.user_id
-    and e.status = 'active'
-    and e.id is distinct from new.id;
-
-  if active_count >= max_active then
-    raise exception 'ENROLLMENT_LIMIT_REACHED'
-      using errcode = 'P0001',
-            message = 'You can be enrolled in at most 2 courses at a time. Complete or leave a course first.';
-  end if;
-
-  return new;
-end;
-$$;
-
+-- Enrollments are not capped: a learner can hold every exam track they are
+-- preparing for at once. These statements drop the old two-course limit
+-- trigger so re-running this file on an existing database lifts it too.
 drop trigger if exists course_enrollments_limit_insert on public.course_enrollments;
-create trigger course_enrollments_limit_insert
-  before insert on public.course_enrollments
-  for each row execute function public.enforce_enrollment_limit();
-
 drop trigger if exists course_enrollments_limit_update on public.course_enrollments;
-create trigger course_enrollments_limit_update
-  before update on public.course_enrollments
-  for each row execute function public.enforce_enrollment_limit();
+drop function if exists public.enforce_enrollment_limit();
 
 -- ── 6. Questions (migrated from src/data) ────────────────────────────────
 
