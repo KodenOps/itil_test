@@ -4,13 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase/profile";
 import { safeRedirectPath } from "@/lib/security/redirect";
-import { ENROLLMENT_LIMIT } from "@/types/app";
 
 export type EnrollmentActionResult = {
   ok: boolean;
   code?:
     | "NOT_AUTHENTICATED"
-    | "LIMIT"
     | "ALREADY_ENROLLED"
     | "NOT_FOUND"
     | "UNKNOWN";
@@ -51,17 +49,6 @@ export async function enrollInCourse(
         ok: false,
         code: "ALREADY_ENROLLED",
         message: "You are already enrolled in this course.",
-      };
-    }
-
-    if (
-      error.code === "P0001" ||
-      error.message.includes("ENROLLMENT_LIMIT_REACHED")
-    ) {
-      return {
-        ok: false,
-        code: "LIMIT",
-        message: `You can be enrolled in ${ENROLLMENT_LIMIT} courses at a time. Leave a course before joining another.`,
       };
     }
 
@@ -112,25 +99,6 @@ export async function resetCourseProgress(
     return { ok: false, code: "NOT_FOUND", message: "Course not found." };
   }
 
-  // Turning a completed track back into an active seat must respect the
-  // two-course limit; otherwise the database trigger would reject the reset.
-  if (enrollment.status !== "active") {
-    const { count } = await viewer.supabase
-      .from("course_enrollments")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", viewer.userId)
-      .eq("status", "active")
-      .neq("id", enrollment.id);
-
-    if ((count ?? 0) >= ENROLLMENT_LIMIT) {
-      return {
-        ok: false,
-        code: "LIMIT",
-        message: `You already have ${ENROLLMENT_LIMIT} active tracks. Leave or complete one before resetting this track.`,
-      };
-    }
-  }
-
   const courseSlug = enrollment.courses?.slug ?? "";
 
   if (courseSlug) {
@@ -156,10 +124,7 @@ export async function resetCourseProgress(
     return {
       ok: false,
       code: "UNKNOWN",
-      message:
-        error.message.includes("ENROLLMENT_LIMIT_REACHED")
-          ? "Free a seat before resetting this track."
-          : "Could not reset your progress. Please try again.",
+      message: "Could not reset your progress. Please try again.",
     };
   }
 

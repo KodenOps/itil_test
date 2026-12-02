@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { listEnrollments } from "@/lib/content/courses";
-import { ENROLLMENT_LIMIT } from "@/types/app";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +21,6 @@ export async function GET() {
         user: null,
         profile: null,
         enrollments: [],
-        limit: ENROLLMENT_LIMIT,
       },
       { headers: NO_STORE },
     );
@@ -36,7 +34,6 @@ export async function GET() {
       user: { id: viewer.userId, email: viewer.email },
       profile: viewer.profile,
       enrollments,
-      limit: ENROLLMENT_LIMIT,
     },
     { headers: NO_STORE },
   );

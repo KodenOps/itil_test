@@ -50,7 +50,7 @@ export default function EnrollmentGate({
             <div className='rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-900'>
               This paper only opens for candidates holding a seat on the track.
               Reserve one now and you will go straight into the recap. You can
-              hold two active exam tracks at a time.
+              prepare for as many exam tracks as you like.
             </div>
 
             <div className='flex flex-wrap items-center gap-3'>

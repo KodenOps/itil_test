@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { ENROLLMENT_LIMIT } from "@/types/app";
 import type { AppRole, Enrollment, Profile } from "@/types/app";
 
 type MeResponse = {
@@ -17,7 +16,6 @@ type MeResponse = {
   user: { id: string; email: string | null } | null;
   profile: Profile | null;
   enrollments: Enrollment[];
-  limit?: number;
 };
 
 type AppStoreValue = {
@@ -31,8 +29,6 @@ type AppStoreValue = {
   enrollments: Enrollment[];
   enrolledCourseIds: string[];
   activeCourseIds: string[];
-  limit: number;
-  remaining: number;
   refresh: () => Promise<void>;
   addEnrollment: (enrollment: Enrollment) => void;
   removeEnrollment: (courseId: string) => void;
@@ -45,7 +41,6 @@ type AppState = {
   user: { id: string; email: string | null } | null;
   profile: Profile | null;
   enrollments: Enrollment[];
-  limit: number;
 };
 
 const initialState: AppState = {
@@ -54,7 +49,6 @@ const initialState: AppState = {
   user: null,
   profile: null,
   enrollments: [],
-  limit: ENROLLMENT_LIMIT,
 };
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
@@ -78,7 +72,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         user: data.user,
         profile: data.profile,
         enrollments: data.enrollments ?? [],
-        limit: data.limit ?? ENROLLMENT_LIMIT,
       });
     } catch (error) {
       console.warn("Could not load the learner session:", error);
@@ -166,8 +159,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       enrollments: state.enrollments,
       enrolledCourseIds: state.enrollments.map((item) => item.courseId),
       activeCourseIds,
-      limit: state.limit,
-      remaining: Math.max(0, state.limit - activeCourseIds.length),
       refresh,
       addEnrollment,
       removeEnrollment,
