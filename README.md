@@ -44,18 +44,31 @@ Role enforcement is layered:
 - The old `enforce_enrollment_limit` trigger is dropped by `supabase/schema.sql`
   (and by the `schema-20261202-unlimited-enrollments.sql` migration).
 - **Existing databases must run that migration once.** The trigger lives in
-  Postgres, not in this repository, so code changes alone cannot remove it. If
-  a third enrollment fails with *“Your database still enforces the old
-  two-course limit”*, run
+  Postgres, not in this repository, so code changes alone cannot remove it.
+  Run the whole of
+  [`supabase/schema-20261202-unlimited-enrollments.sql`](supabase/schema-20261202-unlimited-enrollments.sql)
+  in the Supabase SQL editor. It drops every enrollment-limit trigger on
+  `course_enrollments` **whatever it is named**, by inspecting each trigger's
+  function, then removes the leftover helper functions. It prints
+  `dropped enrollment-limit trigger …` notices for anything it removed and is
+  safe to re-run.
+
+  To see what is still attached to the table, run:
 
   ```sql
-  drop trigger if exists course_enrollments_limit_insert on public.course_enrollments;
-  drop trigger if exists course_enrollments_limit_update on public.course_enrollments;
-  drop function if exists public.enforce_enrollment_limit();
+  select t.tgname, p.proname
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid
+  where n.nspname = 'public'
+    and c.relname = 'course_enrollments'
+    and not t.tgisinternal;
   ```
 
-  in the Supabase SQL editor. The attempt is logged as
-  `enrollment.limit_still_enforced` with the migration path attached.
+  A rejected third enrollment is logged as `enrollment.limit_still_enforced`
+  with the migration path attached, and the enrollment form now shows the
+  database's own error when the failure is something else.
 - Every assessment route checks enrollment server-side, so a pasted URL cannot
   skip it.
 - `/` shows live enrollment counts per course and whether the viewer is enrolled.
