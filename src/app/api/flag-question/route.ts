@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { QUESTION_REPORT_ISSUES } from "@/types/app";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ function text(value: unknown, max: number): string {
 }
 
 /** A learner flags a question. The report shows up on the admin dashboard. */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -84,3 +85,5 @@ export async function POST(request: Request) {
     message: "Thanks — an admin will look at this and reply in your notifications.",
   });
 }
+
+export const POST = withApiLogging("api.flag_question.post", handlePost);

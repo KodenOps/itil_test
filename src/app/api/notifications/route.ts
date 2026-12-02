@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import type { Notification, NotificationType } from "@/types/app";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ type Row = {
   created_at: string;
 };
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
   );
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -101,3 +102,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withApiLogging("api.notifications.get", handleGet);
+
+export const POST = withApiLogging("api.notifications.post", handlePost);

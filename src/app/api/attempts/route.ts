@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { isSameOriginRequest, rateLimit } from "@/lib/security/request";
 import { recalculateCourseProgress } from "@/lib/content/progress";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ type AttemptBody = {
  * Records a completed assessment. This is what powers "learning activity"
  * on the profile page and the engagement metrics in the admin dashboard.
  */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: "Cross-site request blocked." },
@@ -128,3 +129,5 @@ export async function POST(request: Request) {
     progress: breakdown?.progress ?? null,
   });
 }
+
+export const POST = withApiLogging("api.attempts.post", handlePost);

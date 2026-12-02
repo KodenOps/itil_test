@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { listEnrollments } from "@/lib/content/courses";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ const NO_STORE = {
 /**
  * Hydrates the global client store (session, role label, enrolments).
  */
-export async function GET() {
+async function handleGet() {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -38,3 +39,5 @@ export async function GET() {
     { headers: NO_STORE },
   );
 }
+
+export const GET = withApiLogging("api.me.get", handleGet);
