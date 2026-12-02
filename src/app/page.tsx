@@ -6,7 +6,6 @@ import { getViewer } from "@/lib/supabase/profile";
 import { listEnrollments } from "@/lib/content/courses";
 import CourseCatalog from "./CourseCatalog";
 import CourseRequestForm from "./CourseRequestForm";
-import { ENROLLMENT_LIMIT } from "@/types/app";
 
 export const dynamic = "force-dynamic";
 
@@ -41,41 +40,26 @@ const Page = async () => {
                 Every exam track follows the same three steps: a focused recap
                 of the topic, short videos on the key concepts, then sample
                 questions written in the same format and run under the same
-                conditions as the professional paper. You can hold{" "}
+                conditions as the professional paper. You can prepare for{" "}
                 <span className='font-semibold text-slate-900'>
-                  {ENROLLMENT_LIMIT} active exam tracks
+                  as many exam tracks as you like
                 </span>{" "}
-                at a time, so choose the exams you are sitting next.
+                and switch between them whenever you want.
               </p>
             </div>
 
             <div className='rounded-[28px] border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/70'>
               <p className='text-xs font-semibold uppercase tracking-[0.3em] text-slate-500'>
-                Your exam seats
+                Your exam tracks
               </p>
               <p className='mt-3 text-5xl font-black text-slate-900'>
                 {activeCount}
-                <span className='text-2xl font-bold text-slate-400'>
-                  /{ENROLLMENT_LIMIT}
-                </span>
               </p>
               <p className='mt-2 text-sm text-slate-600'>
                 {viewer
-                  ? activeCount >= ENROLLMENT_LIMIT
-                    ? "Both seats taken. Leave a track to prepare for another exam."
-                    : `${ENROLLMENT_LIMIT - activeCount} seat${
-                        ENROLLMENT_LIMIT - activeCount === 1 ? "" : "s"
-                      } left.`
+                  ? "Active exam tracks. Add another whenever you like."
                   : "Sign in to reserve a seat and keep your attempt history."}
               </p>
-              <div className='mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100'>
-                <div
-                  className='h-full rounded-full bg-gradient-to-r from-[#2660A4] to-[#26a465]'
-                  style={{
-                    width: `${(activeCount / ENROLLMENT_LIMIT) * 100}%`,
-                  }}
-                />
-              </div>
             </div>
           </div>
 
@@ -83,8 +67,6 @@ const Page = async () => {
             courses={courses}
             enrolledIds={[...enrolledIds]}
             isSignedIn={Boolean(viewer)}
-            activeCount={activeCount}
-            limit={ENROLLMENT_LIMIT}
             isAdmin={viewer?.profile.role === "admin"}
           />
 

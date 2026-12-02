@@ -26,8 +26,6 @@ type Props = {
   courses: Course[];
   enrolledIds: string[];
   isSignedIn: boolean;
-  activeCount: number;
-  limit: number;
   isAdmin: boolean;
 };
 
@@ -35,8 +33,6 @@ export default function CourseCatalog({
   courses,
   enrolledIds,
   isSignedIn,
-  activeCount,
-  limit,
   isAdmin,
 }: Props) {
   const router = useRouter();
@@ -48,7 +44,6 @@ export default function CourseCatalog({
   );
 
   const enrolledSet = new Set([...enrolledIds, ...enrollments.map((e) => e.courseId)]);
-  const atLimit = enrolledSet.size >= limit;
 
   const handleEnroll = async (course: Course) => {
     if (!isSignedIn) {
@@ -163,7 +158,7 @@ export default function CourseCatalog({
             Exam catalogue
           </p>
           <h2 className='mt-2 text-2xl font-black text-slate-900 sm:text-3xl'>
-            {limit === 1 ? "Pick your exam track" : `Pick up to ${limit} exam tracks`}
+            Pick your exam tracks
           </h2>
           <p className='mt-2 max-w-2xl text-sm leading-6 text-slate-600'>
             Each track gives you the topic recap, the key-concept videos, and a
@@ -181,7 +176,6 @@ export default function CourseCatalog({
         {courses.map((course, index) => {
           const isEnrolled = enrolledSet.has(course.id);
           const Icon = ICONS[course.icon as keyof typeof ICONS] ?? ICONS.work;
-          const disableEnroll = !isEnrolled && atLimit;
 
           return (
             <article
@@ -270,15 +264,13 @@ export default function CourseCatalog({
                   <button
                     type='button'
                     onClick={() => handleEnroll(course)}
-                    disabled={disableEnroll || pendingId === course.id}
+                    disabled={pendingId === course.id}
                     className='w-full rounded-full bg-[#2660A4] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#1f4f8d] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600'
                   >                      {pendingId === course.id
                         ? "Reserving your seat…"
-                        : disableEnroll
-                          ? `${limit}-track limit reached`
-                          : isSignedIn
-                            ? "Enrol to open"
-                            : "Sign in to reserve a seat"}
+                        : isSignedIn
+                          ? "Enrol to open"
+                          : "Sign in to reserve a seat"}
                   </button>
                 )}
               </div>

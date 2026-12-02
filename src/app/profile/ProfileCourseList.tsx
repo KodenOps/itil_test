@@ -59,7 +59,7 @@ export default function ProfileCourseList({
           You are not enrolled in any course yet.
         </p>
         <p className='mt-2 text-sm text-slate-600'>
-          Pick up to two tracks from the catalogue and they will appear here.
+          Pick any tracks from the catalogue and they will appear here.
         </p>
         <Link
           href='/'

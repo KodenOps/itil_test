@@ -1,7 +1,5 @@
 export type AppRole = "learner" | "instructor" | "admin";
 
-export const ENROLLMENT_LIMIT = 2;
-
 export const ROLE_LABELS: Record<AppRole, string> = {
   learner: "Learner",
   instructor: "Instructor",
