@@ -43,6 +43,19 @@ Role enforcement is layered:
 - Learners can hold **any number of active courses** — there is no seat cap.
 - The old `enforce_enrollment_limit` trigger is dropped by `supabase/schema.sql`
   (and by the `schema-20261202-unlimited-enrollments.sql` migration).
+- **Existing databases must run that migration once.** The trigger lives in
+  Postgres, not in this repository, so code changes alone cannot remove it. If
+  a third enrollment fails with *“Your database still enforces the old
+  two-course limit”*, run
+
+  ```sql
+  drop trigger if exists course_enrollments_limit_insert on public.course_enrollments;
+  drop trigger if exists course_enrollments_limit_update on public.course_enrollments;
+  drop function if exists public.enforce_enrollment_limit();
+  ```
+
+  in the Supabase SQL editor. The attempt is logged as
+  `enrollment.limit_still_enforced` with the migration path attached.
 - Every assessment route checks enrollment server-side, so a pasted URL cannot
   skip it.
 - `/` shows live enrollment counts per course and whether the viewer is enrolled.
@@ -223,3 +236,49 @@ npm run dev
   installed, snoozes after dismissal, and can be re-opened from the navbar
   **Install app** entry — see `src/lib/pwa.ts` and
   `src/app/components/InstallPrompt.tsx`.
+
+## Observability logs
+
+Every request, server action, domain event and unhandled error is written as
+one JSON object per line (newline-delimited JSON) to
+`logs/app-YYYY-MM-DD.jsonl`. Files rotate daily, are ignored by git, and can be
+tailed directly by Elastic Agent or Filebeat as an NDJSON input.
+
+Field names follow Elastic Common Schema, so no custom pipeline is needed:
+`@timestamp`, `log.level`, `message`, `event.action`, `event.dataset`,
+`event.outcome`, `event.duration_ms`, `trace.id`, `http.request.method`,
+`http.response.status_code`, `http.response.body.bytes`, `url.path`,
+`url.query`, `client.ip`, `user.id`, `user.email`, `user.role`, `error.type`,
+`error.message`, `error.stack`, and a `service.*` identity block.
+
+| Event | Written when |
+| --- | --- |
+| `http.request` | middleware entry for every page and API request; each route-handler call |
+| `http.response` | route handler result — status, duration, bytes, outcome |
+| `action.start` / `action.end` / `action.error` | server actions (enrol, leave, reset progress, profile, course request) |
+| domain events | `enrollment.created`, `enrollment.left`, `progress.reset`, `course_request.created`, … |
+| `request.error` | any unhandled error in a render, route or action (`instrumentation.ts`) |
+| `service.start` | process boot, including which sinks are active |
+
+**Redaction.** Passwords, OTPs, API keys, JWTs, bearer tokens, cookies,
+sessions, `authorization` headers and secret-shaped substrings are replaced
+before a line is written. Request headers are copied from an allow-list, so a
+cookie can never reach the file. Emails, user ids, roles and client IPs are
+kept on purpose for observability.
+
+Configuration (all optional):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `LOG_DIR` | `./logs` | output directory |
+| `LOG_LEVEL` | `info` | set `debug` for request bodies and handler timings |
+| `LOG_TO_FILE` | on | `0` disables the file sink |
+| `LOG_CONSOLE` | on in development | also print each line to stdout/stderr |
+| `LOG_SERVICE_NAME` | `certifyhub` | `service.name` |
+| `LOG_DATASET` | `certifyhub.app` | `event.dataset` |
+| `APP_ENV` / `APP_VERSION` | `NODE_ENV` / `0.1.0` | `service.environment`, `service.version` |
+
+On a serverless host with a read-only filesystem the file sink disables itself
+after one warning and logging continues on stdout — set `LOG_DIR=/tmp/logs` or
+ship stdout there. Every response carries an `x-request-id` header; it matches
+`trace.id` in the log, so a user can quote it in a support request.
