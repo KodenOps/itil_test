@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase/profile";
 import { safeRedirectPath } from "@/lib/security/redirect";
+import { runLoggedAction } from "@/lib/logging/action";
+import { logger } from "@/lib/logging/logger";
 
 export type EnrollmentActionResult = {
   ok: boolean;
@@ -11,11 +13,41 @@ export type EnrollmentActionResult = {
     | "NOT_AUTHENTICATED"
     | "ALREADY_ENROLLED"
     | "NOT_FOUND"
+    | "LIMIT_STILL_ENFORCED"
     | "UNKNOWN";
   message?: string;
 };
 
+type DbError = {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+};
+
+/**
+ * The two-course cap is gone from this codebase, but a database that has not
+ * run `supabase/schema-20261202-unlimited-enrollments.sql` still fires the old
+ * `enforce_enrollment_limit` trigger. Recognise it so the learner sees the
+ * real cause instead of a generic "try again", and so the log names it.
+ */
+function isLegacyEnrollmentLimit(error: DbError): boolean {
+  const haystack = `${error.message ?? ""} ${error.details ?? ""} ${error.hint ?? ""}`;
+  return /enrollment[_ ]?limit|limit[_ ]?reached/i.test(haystack);
+}
+
+const LIMIT_MESSAGE =
+  "Your database still enforces the old two-course limit. Run supabase/schema-20261202-unlimited-enrollments.sql (or re-run supabase/schema.sql) in the Supabase SQL editor, then try again.";
+
 export async function enrollInCourse(
+  courseId: string,
+): Promise<EnrollmentActionResult> {
+  return runLoggedAction("enrollment.create", { courseId }, () =>
+    enrollInCourseImpl(courseId),
+  );
+}
+
+async function enrollInCourseImpl(
   courseId: string,
 ): Promise<EnrollmentActionResult> {
   const viewer = await getViewer();
@@ -52,7 +84,36 @@ export async function enrollInCourse(
       };
     }
 
-    console.error("Enrollment failed:", error.message);
+    if (isLegacyEnrollmentLimit(error)) {
+      logger.warn("enrollment.rejected", {
+        "event.action": "enrollment.limit_still_enforced",
+        "event.outcome": "failure",
+        "error.type": "LegacyEnrollmentLimit",
+        "error.code": error.code,
+        "error.message": error.message,
+        "error.details": error.details,
+        "error.hint": error.hint,
+        courseId,
+        courseSlug: course.slug,
+        "db.migration_required": "supabase/schema-20261202-unlimited-enrollments.sql",
+      });
+
+      return {
+        ok: false,
+        code: "LIMIT_STILL_ENFORCED",
+        message: LIMIT_MESSAGE,
+      };
+    }
+
+    logger.exception("enrollment.failed", error, {
+      "event.outcome": "failure",
+      "error.code": error.code,
+      "error.details": error.details,
+      "error.hint": error.hint,
+      courseId,
+      courseSlug: course.slug,
+    });
+
     return {
       ok: false,
       code: "UNKNOWN",
@@ -68,6 +129,14 @@ export async function enrollInCourse(
     metadata: { courseId },
   });
 
+  logger.info("enrollment.created", {
+    "event.action": "enrollment.created",
+    "event.outcome": "success",
+    courseId,
+    courseSlug: course.slug,
+    courseTitle: course.title,
+  });
+
   revalidatePath("/");
   revalidatePath("/profile");
   revalidatePath("/admin");
@@ -76,6 +145,14 @@ export async function enrollInCourse(
 }
 
 export async function resetCourseProgress(
+  courseId: string,
+): Promise<EnrollmentActionResult> {
+  return runLoggedAction("enrollment.progress_reset", { courseId }, () =>
+    resetCourseProgressImpl(courseId),
+  );
+}
+
+async function resetCourseProgressImpl(
   courseId: string,
 ): Promise<EnrollmentActionResult> {
   const viewer = await getViewer();
@@ -120,7 +197,11 @@ export async function resetCourseProgress(
     .eq("id", enrollment.id);
 
   if (error) {
-    console.error("Could not reset progress:", error.message);
+    logger.exception("progress.reset_failed", error, {
+      "event.outcome": "failure",
+      courseId,
+      courseSlug: courseSlug || undefined,
+    });
     return {
       ok: false,
       code: "UNKNOWN",
@@ -136,6 +217,13 @@ export async function resetCourseProgress(
     metadata: { courseId },
   });
 
+  logger.info("progress.reset", {
+    "event.action": "progress.reset",
+    "event.outcome": "success",
+    courseId,
+    courseSlug: courseSlug || undefined,
+  });
+
   revalidatePath("/profile");
   revalidatePath("/");
 
@@ -143,6 +231,14 @@ export async function resetCourseProgress(
 }
 
 export async function leaveCourse(
+  courseId: string,
+): Promise<EnrollmentActionResult> {
+  return runLoggedAction("enrollment.leave", { courseId }, () =>
+    leaveCourseImpl(courseId),
+  );
+}
+
+async function leaveCourseImpl(
   courseId: string,
 ): Promise<EnrollmentActionResult> {
   const viewer = await getViewer();
@@ -164,7 +260,11 @@ export async function leaveCourse(
     .eq("course_id", courseId);
 
   if (error) {
-    console.error("Could not leave course:", error.message);
+    logger.exception("enrollment.leave_failed", error, {
+      "event.outcome": "failure",
+      courseId,
+      courseSlug: course?.slug,
+    });
     return { ok: false, code: "UNKNOWN", message: "Could not leave the course." };
   }
 
@@ -177,6 +277,14 @@ export async function leaveCourse(
       metadata: { courseId },
     });
   }
+
+  logger.info("enrollment.left", {
+    "event.action": "enrollment.left",
+    "event.outcome": "success",
+    courseId,
+    courseSlug: course?.slug,
+    courseTitle: course?.title,
+  });
 
   revalidatePath("/");
   revalidatePath("/profile");
