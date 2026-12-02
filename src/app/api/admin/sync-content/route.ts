@@ -3,6 +3,7 @@ import { getViewer } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { buildContentSeed } from "@/lib/content/seed";
 import { isSameOriginRequest } from "@/lib/security/request";
+import { withApiLogging } from "@/lib/logging/request";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -40,7 +41,7 @@ async function upsertInChunks(
  * Moves every question bank, practical task and review from src/data into
  * Postgres. Admin-only: RLS re-checks the role on each write.
  */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: "Cross-site request blocked." },
@@ -125,3 +126,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withApiLogging("api.admin.sync_content", handlePost);
