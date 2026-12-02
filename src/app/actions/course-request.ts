@@ -6,6 +6,8 @@ import { Resend } from "resend";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/supabase/profile";
 import { rateLimit } from "@/lib/security/request";
+import { runLoggedAction } from "@/lib/logging/action";
+import { logger } from "@/lib/logging/logger";
 
 export type CourseRequestResult = {
   ok: boolean;
@@ -48,6 +50,14 @@ function escapeHtml(value: string): string {
 export async function requestCourse(
   formData: FormData,
 ): Promise<CourseRequestResult> {
+  return runLoggedAction("course_request.create", {}, () =>
+    requestCourseImpl(formData),
+  );
+}
+
+async function requestCourseImpl(
+  formData: FormData,
+): Promise<CourseRequestResult> {
   // Honeypot: real people never fill a hidden field. Answer as if it worked
   // so bots do not learn the field is being screened.
   if (text(formData.get("website"), 200)) {
@@ -61,6 +71,14 @@ export async function requestCourse(
   const limit = rateLimit(`course-request:${ip}`, 5, 60 * 60 * 1000);
 
   if (!limit.ok) {
+    logger.warn("course_request.rate_limited", {
+      "event.outcome": "failure",
+      "event.action": "course_request.rate_limited",
+      "http.response.status_code": 429,
+      "client.ip": ip,
+      "retry.after_seconds": limit.retryAfterSeconds,
+    });
+
     return {
       ok: false,
       message: `You have sent several requests already. Please try again in ${Math.ceil(
@@ -138,7 +156,11 @@ export async function requestCourse(
   }
 
   if (saveError) {
-    console.error("Could not save course request:", saveError.message);
+    logger.exception("course_request.save_failed", saveError, {
+      "event.outcome": "failure",
+      courseTitle,
+      "user.email": submittedEmail,
+    });
   }
 
   let emailed = false;
@@ -174,12 +196,23 @@ export async function requestCourse(
       });
 
       if (error) {
-        console.error("Course request email failed:", error);
+        logger.exception("course_request.email_failed", error, {
+          "event.outcome": "failure",
+          courseTitle,
+        });
       } else {
         emailed = true;
+        logger.info("course_request.email_sent", {
+          "event.action": "course_request.email_sent",
+          "event.outcome": "success",
+          courseTitle,
+        });
       }
     } catch (error) {
-      console.error("Course request email threw:", error);
+      logger.exception("course_request.email_failed", error, {
+        "event.outcome": "failure",
+        courseTitle,
+      });
     }
   }
 
@@ -190,6 +223,16 @@ export async function requestCourse(
         "We could not submit your request right now. Please try again in a moment.",
     };
   }
+
+  logger.info("course_request.created", {
+    "event.action": "course_request.created",
+    "event.outcome": "success",
+    courseTitle,
+    level,
+    "user.email": email,
+    "course_request.signed_in": Boolean(viewer),
+    "course_request.emailed": emailed,
+  });
 
   revalidatePath("/admin");
 
