@@ -40,9 +40,9 @@ Role enforcement is layered:
 
 ## Enrollment rules
 
-- Maximum **2 active courses** per user.
-- Enforced by a database trigger (`enforce_enrollment_limit`) *and* surfaced in
-  the UI; the trigger is what makes the limit race-safe.
+- Learners can hold **any number of active courses** — there is no seat cap.
+- The old `enforce_enrollment_limit` trigger is dropped by `supabase/schema.sql`
+  (and by the `schema-20261202-unlimited-enrollments.sql` migration).
 - Every assessment route checks enrollment server-side, so a pasted URL cannot
   skip it.
 - `/` shows live enrollment counts per course and whether the viewer is enrolled.
