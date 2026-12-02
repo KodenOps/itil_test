@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { setLogUser } from "@/lib/logging/context";
 import type { AppRole, Profile } from "@/types/app";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -72,6 +73,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   }
 
   if (row) {
+    // Attribute every log line written during this request to the viewer.
+    setLogUser({ userId, email: row.email, role: row.role });
     return { supabase, userId, email: row.email, profile: toProfile(row) };
   }
 
@@ -96,6 +99,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
         createdAt: new Date().toISOString(),
         lastActiveAt: null,
       };
+
+  setLogUser({ userId, email, role: profile.role });
 
   return { supabase, userId, email, profile };
 });

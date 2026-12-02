@@ -48,10 +48,27 @@ function isProtected(pathname: string) {
   );
 }
 
+export type SessionResult = {
+  response: NextResponse;
+  /** Verified JWT claims, or null when nobody is signed in. */
+  claims: Record<string, unknown> | null;
+  requestId: string;
+};
+
 export async function updateSession(
   request: NextRequest,
-): Promise<NextResponse> {
-  let response = NextResponse.next();
+  options: { requestId?: string; startedAt?: number } = {},
+): Promise<SessionResult> {
+  const requestId =
+    options.requestId ?? globalThis.crypto.randomUUID();
+  const startedAt = options.startedAt ?? Date.now();
+
+  // Forwarded to the route/page so its logs share this request's trace id.
+  request.headers.set("x-request-id", requestId);
+  request.headers.set("x-request-start", String(startedAt));
+  request.headers.set("x-request-path", request.nextUrl.pathname);
+
+  let response = NextResponse.next({ request });
 
   let supabase: ReturnType<typeof createServerClient>;
 
@@ -81,7 +98,7 @@ export async function updateSession(
   } catch (error) {
     // Without Supabase env vars the app can still render the login screen.
     console.error("Supabase middleware is not configured:", error);
-    return response;
+    return { response, claims: null, requestId };
   }
 
   // getClaims() verifies the JWT signature on every request. Never swap this
@@ -91,10 +108,14 @@ export async function updateSession(
 
   const { pathname, searchParams } = request.nextUrl;
 
+  const claims = (user as Record<string, unknown> | undefined) ?? null;
+
   if (!user && isProtected(pathname)) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    redirect.headers.set("x-request-id", requestId);
+    return { response: redirect, claims: null, requestId };
   }
 
   if (user && pathname === "/login") {
@@ -102,8 +123,10 @@ export async function updateSession(
     // treat as an off-site URL.
     const target = safeRedirectPath(searchParams.get("callbackUrl"), "/");
 
-    return NextResponse.redirect(new URL(target, request.url));
+    const redirect = NextResponse.redirect(new URL(target, request.url));
+    redirect.headers.set("x-request-id", requestId);
+    return { response: redirect, claims, requestId };
   }
 
-  return response;
+  return { response, claims, requestId };
 }

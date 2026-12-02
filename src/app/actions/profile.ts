@@ -2,10 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/supabase/profile";
+import { runLoggedAction } from "@/lib/logging/action";
+import { logger } from "@/lib/logging/logger";
 
 export type ProfileActionResult = { ok: boolean; message?: string };
 
 export async function updateDisplayName(
+  formData: FormData,
+): Promise<ProfileActionResult> {
+  return runLoggedAction("profile.update_display_name", {}, () =>
+    updateDisplayNameImpl(formData),
+  );
+}
+
+async function updateDisplayNameImpl(
   formData: FormData,
 ): Promise<ProfileActionResult> {
   const viewer = await getViewer();
@@ -28,9 +38,18 @@ export async function updateDisplayName(
     .eq("id", viewer.userId);
 
   if (error) {
-    console.error("Could not update profile:", error.message);
+    logger.exception("profile.update_failed", error, {
+      "event.outcome": "failure",
+      "error.code": error.code,
+    });
     return { ok: false, message: "Could not save your name. Try again." };
   }
+
+  logger.info("profile.updated", {
+    "event.action": "profile.updated",
+    "event.outcome": "success",
+    "user.name": fullName,
+  });
 
   revalidatePath("/profile");
   revalidatePath("/admin");
