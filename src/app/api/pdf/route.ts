@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { getViewer } from "@/lib/supabase/profile";
+import { withApiLogging } from "@/lib/logging/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 const MATERIALS_DIR = path.join(process.cwd(), "secure-materials");
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,80}$/;
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -55,3 +56,5 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
 }
+
+export const GET = withApiLogging("api.pdf.get", handleGet);
